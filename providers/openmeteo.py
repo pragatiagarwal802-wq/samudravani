@@ -213,3 +213,147 @@ class OpenMeteoProvider(DataProvider):
             observations=obs, grids=grids,
             message=(f"no {', '.join(missing)} in the box" if missing else None),
         )
+
+
+# --- fine SST for front detection ---------------------------------------------------------------
+
+NATIVE_SST_DEG = 1.0 / 12.0  # Open-Meteo marine SST grid (~9 km); cell centres sit at (n + 0.5) / 12
+_SNAP_TOL_DEG = 0.01         # a returned cell farther than this from the requested centre = land point
+
+
+class _RateLimited(RuntimeError):
+    pass
+
+
+class OpenMeteoSstProvider(DataProvider):
+    """Sea-surface temperature on Open-Meteo's native ~9 km marine grid, for the fishing agent.
+
+    The general provider samples every 0.5 deg, which averages SST fronts away (0 candidate
+    cells near Veraval). This one requests only `sea_surface_temperature`, at native cell
+    centres within `radius_km` of the query location, so fronts survive. It is model SST (no
+    chlorophyll), a coarse stand-in for satellite SST, and is only used when Copernicus and
+    MOSDAC are not configured.
+
+    Land is excluded twice: points Open-Meteo snaps to another (sea) cell are dropped, and so
+    are points inside the land polygons (LAND_POLYGONS_GEOJSON, default data/land_west_india.geojson).
+    Each cell's value is memoised per UTC day for `memo_hours` (SST changes slowly), so the
+    four home ports share requests and hourly refreshes stay far below the free-tier limits
+    (600 locations/minute, 10,000/day). A rate-limit reply is waited out once.
+    """
+
+    name = "openmeteo_sst"
+
+    def __init__(self, radius_km: Optional[float] = None, land=None, session=None,
+                 memo_hours: float = 6.0, sleep=None, max_points: int = 400):
+        self.radius_km = float(radius_km or os.environ.get("OPENMETEO_SST_RADIUS_KM", 75))
+        self._land = land
+        self._land_loaded = land is not None
+        self._session = session
+        self.memo_s = memo_hours * 3600.0
+        self._memo: Dict[tuple, tuple] = {}  # (lat, lon, day) -> (fetched_at, value or None)
+        self._sleep = sleep
+        self.max_points = max_points
+
+    def health(self) -> dict:
+        ok = OpenMeteoProvider.enabled()
+        return {"configured": ok, "detail": "public API, no key needed (model SST, ~9 km)" if ok
+                else "disabled (OPENMETEO_ENABLED=0)"}
+
+    def _land_mask(self):
+        if not self._land_loaded:
+            self._land_loaded = True
+            default = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data",
+                                   "land_west_india.geojson")
+            path = os.environ.get("LAND_POLYGONS_GEOJSON", default)
+            if path and os.path.exists(path):
+                from services.routing_service import load_geojson_land_mask
+                self._land = load_geojson_land_mask(path)
+        return self._land
+
+    def _axes(self, box, lat0: float, lon0: float):
+        step = NATIVE_SST_DEG
+        lat = np.round((np.arange(np.ceil(box.south / step - 0.5), np.floor(box.north / step - 0.5) + 1) + 0.5) * step, 4)
+        lon = np.round((np.arange(np.ceil(box.west / step - 0.5), np.floor(box.east / step - 0.5) + 1) + 0.5) * step, 4)
+        la2, lo2 = np.meshgrid(lat, lon, indexing="ij")
+        dy = (la2 - lat0) * 111.2
+        dx = (lo2 - lon0) * 111.2 * np.cos(np.deg2rad(lat0))
+        inside = np.hypot(dx, dy) <= self.radius_km
+        return lat, lon, inside
+
+    def _request(self, lats: List[float], lons: List[float], start: datetime, end: datetime) -> List[dict]:
+        import requests
+
+        http = self._session or requests
+        _, marine_url = _urls()
+        params = {"hourly": "sea_surface_temperature", "cell_selection": "sea", "timezone": "GMT",
+                  "start_date": f"{start:%Y-%m-%d}", "end_date": f"{end:%Y-%m-%d}",
+                  "latitude": ",".join(f"{x:.4f}" for x in lats), "longitude": ",".join(f"{x:.4f}" for x in lons)}
+        key = os.environ.get("OPENMETEO_API_KEY")
+        if key:
+            params["apikey"] = key
+        r = http.get(marine_url, params=params, timeout=60)
+        if r.status_code == 429 or (r.status_code == 400 and "limit" in r.text.lower()):
+            raise _RateLimited(r.text[:200])
+        if r.status_code != 200:
+            raise RuntimeError(f"{marine_url} HTTP {r.status_code}: {r.text[:200]}")
+        js = r.json()
+        return js if isinstance(js, list) else [js]
+
+    def fetch(self, query: RiskQuery) -> ProviderResult:
+        if not OpenMeteoProvider.enabled():
+            return ProviderResult(provider=self.name, status=ProviderStatus.NOT_AVAILABLE,
+                                  message="Open-Meteo is disabled (OPENMETEO_ENABLED=0).")
+        import time
+
+        start, end = to_utc_naive(query.window.start), to_utc_naive(query.window.end)
+        lat, lon, inside = self._axes(query.region(), query.location.lat, query.location.lon)
+        if lat.size < 2 or lon.size < 2 or not inside.any():
+            return ProviderResult(provider=self.name, status=ProviderStatus.NOT_AVAILABLE,
+                                  message="Query box is smaller than the ~9 km SST grid.")
+        land = self._land_mask()
+        values = np.full(inside.shape, np.nan)
+        todo = []
+        now = time.time()
+        for i, j in np.argwhere(inside):
+            if land is not None and land.is_land(float(lat[i]), float(lon[j])):
+                continue
+            hit = self._memo.get((float(lat[i]), float(lon[j]), f"{start:%Y-%m-%d}"))
+            if hit and now - hit[0] <= self.memo_s:
+                values[i, j] = np.nan if hit[1] is None else hit[1]
+            else:
+                todo.append((int(i), int(j)))
+        todo = todo[: self.max_points]
+        try:
+            for b in range(0, len(todo), BATCH):
+                chunk = todo[b:b + BATCH]
+                lats, lons = [float(lat[i]) for i, _ in chunk], [float(lon[j]) for _, j in chunk]
+                try:
+                    rows = self._request(lats, lons, start, end)
+                except _RateLimited:
+                    (self._sleep or time.sleep)(61)  # free tier: per-minute location budget
+                    rows = self._request(lats, lons, start, end)
+                for (i, j), qlat, qlon, row in zip(chunk, lats, lons, rows):
+                    v = None
+                    snapped = abs(row.get("latitude", qlat) - qlat) > _SNAP_TOL_DEG or \
+                        abs(row.get("longitude", qlon) - qlon) > _SNAP_TOL_DEG
+                    hourly = row.get("hourly", {})
+                    if not snapped:
+                        series = [x for t, x in zip(hourly.get("time", []), hourly.get("sea_surface_temperature") or [])
+                                  if x is not None and start <= datetime.fromisoformat(t) <= end]
+                        if not series:  # window inside one day but between model hours: use the day
+                            series = [x for x in hourly.get("sea_surface_temperature") or [] if x is not None]
+                        v = float(np.mean(series)) if series else None
+                    self._memo[(float(lat[i]), float(lon[j]), f"{start:%Y-%m-%d}")] = (now, v)
+                    values[i, j] = np.nan if v is None else v
+        except Exception as exc:
+            return ProviderResult(provider=self.name, status=ProviderStatus.ERROR,
+                                  message=f"Open-Meteo SST request failed: {exc}")
+        n = int(np.isfinite(values).sum())
+        if n < 4:
+            return ProviderResult(provider=self.name, status=ProviderStatus.NOT_AVAILABLE,
+                                  message="Open-Meteo returned too few sea cells for SST fronts.")
+        mean = float(np.nanmean(values))
+        obs = [Observation(variable="sea_surface_temp", value=mean, unit="degC", timestamp=start, source=self.name)]
+        grid = GriddedField(lat, lon, values, "sst", "degC").to_payload()
+        return ProviderResult(provider=self.name, status=ProviderStatus.OK, observations=obs, grids={"sst": grid},
+                              message=f"model SST on a ~9 km grid, {n} sea cells within {self.radius_km:.0f} km")

@@ -110,7 +110,7 @@ _RAW: List[Tuple[str, str, str]] = [
      "બધા માર્ગ ખંડ માટે હવામાન ડેટા ન હતો; તેમને શાંત હવામાન ગણીને ગણતરી કરી."),
     (r"Not evaluated \(no data\): (?P<v_x>.+)\.", "मूल्यांकन नहीं हुआ (डेटा नहीं): {v_x}।",
      "મૂલ્યાંકન થયું નથી (ડેટા નથી): {v_x}."),
-    (r"(?P<p>[a-z0-9]+) data status (?P<s>[A-Z_]+)\.", "{p} डेटा स्थिति: {s}।", "{p} ડેટા સ્થિતિ: {s}."),
+    (r"(?P<p>[a-z0-9_]+) data status (?P<s>[A-Z_]+)\.", "{p} डेटा स्थिति: {s}।", "{p} ડેટા સ્થિતિ: {s}."),
     # --- conflicts / refusal reasons ---
     (r"Fishing/route options were computed but ignored: safety verdict overrides yield\.",
      "मछली/मार्ग विकल्प निकाले गए लेकिन अनदेखा किए गए: सुरक्षा निर्णय उत्पादन से ऊपर है।",
@@ -139,6 +139,9 @@ _RAW: List[Tuple[str, str, str]] = [
      "SST અથવા ક્લોરોફિલ-a ડેટા મળ્યો નથી; કોઈ ક્ષેત્ર ગણ્યું નથી."),
     (r"SST unavailable; scored from Chl-a only\.", "SST उपलब्ध नहीं; केवल क्लोरोफिल-a से स्कोर किया गया।",
      "SST ઉપલબ્ધ નથી; ફક્ત ક્લોરોફિલ-a થી સ્કોર કર્યું."),
+    (r"Zones come from forecast-model sea temperature \(no satellite chlorophyll\); treat them as indicative\.",
+     "ये क्षेत्र मौसम-मॉडल के समुद्री तापमान से निकाले गए हैं (उपग्रह क्लोरोफिल नहीं); इन्हें केवल संकेत मानें।",
+     "આ વિસ્તારો હવામાન-મોડેલના દરિયાઈ તાપમાન પરથી કાઢ્યા છે (ઉપગ્રહ ક્લોરોફિલ નથી); તેમને માત્ર સંકેત ગણો."),
     (r"Chl-a unavailable; scored from SST only\.", "क्लोरोफिल-a उपलब्ध नहीं; केवल SST से स्कोर किया गया।",
      "ક્લોરોફિલ-a ઉપલબ્ધ નથી; ફક્ત SST થી સ્કોર કર્યું."),
     (r"Chl-a resampled \(nearest cell\) onto the SST grid\.", "क्लोरोफिल-a को SST ग्रिड पर (निकटतम सेल) पुनः नमूना किया गया।",

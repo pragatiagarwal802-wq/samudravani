@@ -77,6 +77,9 @@ class FishingZone(BaseModel):
     reasons: List[str]
     # Grid indices of the source cell, so the coordinate can be traced to data.
     source_cell: List[int]
+    # "satellite" (Copernicus / MOSDAC) or "model" (Open-Meteo forecast SST): how much to trust it.
+    basis: Optional[str] = None
+    data_sources: Dict[str, str] = Field(default_factory=dict)  # field -> provider, e.g. {"sst": "openmeteo_sst"}
 
 
 class FishingResult(BaseModel):

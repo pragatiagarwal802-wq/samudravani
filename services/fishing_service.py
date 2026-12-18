@@ -10,10 +10,12 @@ Cell score = weighted mean of the available components in [0, 1]:
   sst_preference            1 inside the optimal SST band, linear falloff over sst_margin_c
   chl_preference            1 inside the optimal Chl-a band, log falloff over chl_margin_factor
 Weights are renormalised over components that have data for that cell.
-Selection: front cells with score >= min_score that are 3x3 local maxima, taken
-best-first with a minimum separation. When an origin is given, cells farther than
-max_distance_km (straight line) are not candidates: a zone the boat cannot reach
-on a day trip is not a recommendation. The optimal bands are species-dependent
+Selection: front cells with score >= min_score that are 3x3 local maxima among the
+cells still in play, taken best-first with a minimum separation. When an origin is
+given, cells farther than max_distance_km (straight line) are not candidates: a zone
+the boat cannot reach on a day trip is not a recommendation, and it does not compete
+either, so a front that strengthens just beyond the range still yields its best
+reachable cell instead of nothing. The optimal bands are species-dependent
 config values, not universal constants.
 """
 from __future__ import annotations
@@ -85,11 +87,13 @@ class FishingService:
             la2, lo2 = np.meshgrid(lat, lon, indexing="ij")
             dy = (la2 - origin[0]) * KM_PER_DEG
             dx = (lo2 - origin[1]) * KM_PER_DEG * math.cos(math.radians(origin[0]))
-            cand &= np.hypot(dx, dy) <= max_km
+            reach = np.hypot(dx, dy) <= max_km
+            cand &= reach
             notes.append(f"Only cells within {max_km:.0f} km of the origin were considered.")
         result = FishingResult(candidate_cells=int(cand.sum()), notes=notes)
-        # local maxima over 3x3 (NaN-safe), best-first with separation
-        padded = np.pad(np.where(np.isfinite(total), total, -np.inf), 1, constant_values=-np.inf)
+        # local maxima over 3x3 (NaN-safe) among reachable cells, best-first with separation
+        in_play = np.isfinite(total) & (reach if origin is not None and max_km else True)
+        padded = np.pad(np.where(in_play, total, -np.inf), 1, constant_values=-np.inf)
         neigh = np.max([padded[1 + di: 1 + di + total.shape[0], 1 + dj: 1 + dj + total.shape[1]]
                         for di in (-1, 0, 1) for dj in (-1, 0, 1) if (di, dj) != (0, 0)], axis=0)
         peaks = cand & (total >= neigh)
