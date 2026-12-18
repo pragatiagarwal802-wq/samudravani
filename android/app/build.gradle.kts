@@ -62,3 +62,23 @@ dependencies {
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.roborazzi.junit.rule)
 }
+
+// Dev convenience: every build (Android Studio's Run included) points each USB-connected phone's
+// localhost:8000 at this computer's API (`adb reverse`), so the app reaches `uvicorn main:app`
+// without typing adb commands. The link is lost whenever adb restarts; the next Run restores it.
+// Never fails the build: no adb, no phone or an unauthorised phone just prints a note.
+val adbReverse by tasks.registering {
+    val adbFile = androidComponents.sdkComponents.adb
+    doLast {
+        val adb = adbFile.get().asFile.absolutePath
+        fun run(vararg args: String): String = runCatching {
+            val p = ProcessBuilder(adb, *args).redirectErrorStream(true).start()
+            p.inputStream.bufferedReader().readText().also { p.waitFor() }
+        }.getOrDefault("")
+        val serials = run("devices").lines().drop(1).map { it.trim().split(Regex("\\s+")) }
+            .filter { it.size >= 2 && it[1] == "device" }.map { it[0] }
+        if (serials.isEmpty()) println("adbReverse: no connected device")
+        serials.forEach { s -> println("adbReverse: $s -> " + run("-s", s, "reverse", "tcp:8000", "tcp:8000").trim().ifEmpty { "ok" }) }
+    }
+}
+tasks.named("preBuild") { dependsOn(adbReverse) }
