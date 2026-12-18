@@ -136,3 +136,19 @@ def test_ask_explains_model_basis_and_empty_results():
     no_data = SimpleNamespace(fishing_zones=[], plan=SimpleNamespace(
         target_zone=None, status=status, caveats=["No SST or Chl-a field supplied; no zones computed."]))
     assert "not available" in svc._fishing(no_data, "en", "Veraval", VERAVAL)
+
+
+def test_coast_cells_without_gradient_do_not_block_front_cells():
+    """Beside land the gradient is undefined and the score falls back to SST preference (1.0);
+    such cells cannot be zones and must not out-rank the front cells next to them.
+    Here a 3-cell-wide channel between two coasts: every front cell touches such a cell."""
+    lat = np.round(20.0 + np.arange(5) * NATIVE_SST_DEG, 4)
+    lon = np.round(70.0 + np.arange(9) * NATIVE_SST_DEG, 4)
+    km_per_cell = NATIVE_SST_DEG * 111.0
+    values = 26.0 + 0.06 * km_per_cell * np.arange(9)[None, :] * np.ones((5, 1))  # 0.06 degC/km front
+    values[0, :] = np.nan
+    values[4, :] = np.nan
+    field = GriddedField(lat, lon, values, "sst", "degC")
+    result = FishingService(load_config()).score(field, None, origin=(float(lat[2]), float(lon[4])))
+    assert result.candidate_cells > 0
+    assert result.zones
