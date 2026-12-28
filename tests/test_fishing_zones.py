@@ -152,3 +152,56 @@ def test_coast_cells_without_gradient_do_not_block_front_cells():
     result = FishingService(load_config()).score(field, None, origin=(float(lat[2]), float(lon[4])))
     assert result.candidate_cells > 0
     assert result.zones
+
+
+class ShiftedMarine(FakeMarine):
+    """Open-Meteo as served on 28 Dec 2026: cell centres at n / 12 instead of (n + 0.5) / 12.
+    Any requested point is answered from its nearest cell; SST rises to the east (0.06 degC/km)."""
+
+    def __init__(self, phase=0.0):
+        super().__init__()
+        self.phase = phase
+
+    def _snap(self, x):
+        return (round(x / NATIVE_SST_DEG - self.phase) + self.phase) * NATIVE_SST_DEG
+
+    def get(self, url, params, timeout):
+        self.calls += 1
+        lats = [float(x) for x in params["latitude"].split(",")]
+        lons = [float(x) for x in params["longitude"].split(",")]
+        self.locations += len(lats)
+        times = [f"2026-12-18T{h:02d}:00" for h in range(24)] + [f"2026-12-19T{h:02d}:00" for h in range(24)]
+        rows = []
+        for la, lo in zip(lats, lons):
+            cla, clo = self._snap(la) + 5e-6, self._snap(lo) + 5e-6  # float32 noise, as in real replies
+            rows.append({"latitude": cla, "longitude": clo,
+                         "hourly": {"time": times, "sea_surface_temperature": [25.0 + 6.2 * (clo - 70.0)] * len(times)}})
+        return FakeResponse(200, rows)
+
+
+@pytest.mark.parametrize("phase", [0.0, 0.25, 0.5])
+def test_provider_follows_the_grid_open_meteo_serves(phase):
+    """The served grid moved by half a cell in Dec 2026, which made every sea cell look like land."""
+    fake = ShiftedMarine(phase)
+    provider = OpenMeteoSstProvider(session=fake)
+    result = provider.fetch(query())
+    assert result.status.value == "OK", result.message
+    grid = GriddedField.from_payload(result.grids["sst"])
+    assert np.isfinite(grid.values).sum() > 50
+    offsets = (grid.lat / NATIVE_SST_DEG - phase + 0.5) % 1 - 0.5
+    assert np.allclose(offsets, 0, atol=0.02)
+    zones = FishingService(load_config()).score(grid, None, origin=VERAVAL).zones
+    assert zones
+    seen = fake.locations
+    provider.fetch(query())
+    assert fake.locations == seen  # the detected grid is memoised too
+
+
+def test_provider_redetects_the_grid_after_it_moves():
+    fake = ShiftedMarine(0.5)
+    provider = OpenMeteoSstProvider(session=fake, memo_hours=6)
+    assert provider.fetch(query()).status.value == "OK"
+    fake.phase = 0.0
+    provider._memo.clear()  # e.g. a new day: cells are requested again, the old grid is still remembered
+    moved = provider.fetch(query())
+    assert moved.status.value == "OK", moved.message
