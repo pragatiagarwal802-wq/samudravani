@@ -7,7 +7,7 @@ appending reducer.
 from __future__ import annotations
 
 import operator
-from typing import Annotated, List, Optional, TypedDict
+from typing import Annotated, Dict, List, Optional, TypedDict
 
 from models.schemas import (
     CandidateRoute, FishingResult, ProviderResult, VoyagePlan, VoyageRequest, VoyageRiskAssessment,
@@ -22,6 +22,7 @@ class VoyageState(TypedDict, total=False):
     ocean_results: List[ProviderResult]
     sst_field: Optional[GriddedField]
     chl_field: Optional[GriddedField]
+    field_sources: Dict[str, str]  # field name -> provider that supplied it
 
     # weather_agent
     weather_results: List[ProviderResult]

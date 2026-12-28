@@ -126,6 +126,6 @@ def build_default_service(**kwargs) -> DataService:
     from providers.era5 import Era5Provider
     from providers.era6 import Era6Provider
     from providers.mosdac import MosdacProvider
-    from providers.openmeteo import OpenMeteoProvider
+    from providers.openmeteo import OpenMeteoProvider, OpenMeteoSstProvider
 
-    return DataService([OpenMeteoProvider(), Era5Provider(), AscatProvider(), CopernicusMarineProvider(), MosdacProvider(), Era6Provider()], **kwargs)
+    return DataService([OpenMeteoProvider(), OpenMeteoSstProvider(), Era5Provider(), AscatProvider(), CopernicusMarineProvider(), MosdacProvider(), Era6Provider()], **kwargs)

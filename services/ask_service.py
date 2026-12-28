@@ -115,9 +115,19 @@ _T = {
         "gu": "માછલી મળવાની સંભાવના {level} છે. સૌથી સારો વિસ્તાર {place} થી {km} કિમી {dir} દિશામાં છે; પહોંચમાં {n} વિસ્તાર મળ્યા.",
     },
     "fishing_none": {
-        "en": "No fishing zone was found within reach of {place} right now.",
-        "hi": "अभी {place} की पहुँच में कोई मछली क्षेत्र नहीं मिला।",
-        "gu": "હાલમાં {place} ની પહોંચમાં કોઈ માછીમારી વિસ્તાર મળ્યો નથી.",
+        "en": "No clear fishing zone within {km} km of {place} today: the sea temperature has no strong front there.",
+        "hi": "आज {place} से {km} किमी के भीतर कोई साफ़ मछली क्षेत्र नहीं है: वहाँ समुद्री तापमान में कोई तेज़ बदलाव (फ्रंट) नहीं है।",
+        "gu": "આજે {place} થી {km} કિમીની અંદર કોઈ સ્પષ્ટ માછીમારી વિસ્તાર નથી: ત્યાં દરિયાના તાપમાનમાં કોઈ મજબૂત ફેરફાર (ફ્રન્ટ) નથી.",
+    },
+    "fishing_nodata": {
+        "en": "I can't find fishing zones near {place} right now: sea-temperature data is not available.",
+        "hi": "अभी {place} के पास मछली क्षेत्र नहीं बता सकता: समुद्री तापमान का डेटा उपलब्ध नहीं है।",
+        "gu": "હાલમાં {place} પાસે માછીમારી વિસ્તાર કહી શકતો નથી: દરિયાના તાપમાનનો ડેટા ઉપલબ્ધ નથી.",
+    },
+    "fishing_model": {
+        "en": " This is based on forecast sea temperature, not satellite data, so treat it as a hint.",
+        "hi": " यह उपग्रह डेटा नहीं, पूर्वानुमान वाले समुद्री तापमान पर आधारित है, इसलिए इसे संकेत मानें।",
+        "gu": " આ ઉપગ્રહ ડેટા નહીં, આગાહીના દરિયાઈ તાપમાન પર આધારિત છે, તેથી તેને સંકેત ગણો.",
     },
     "fishing_unsafe": {
         "en": " But for safety, going out is not advised today.",
@@ -138,6 +148,15 @@ _T = {
         "gu": "હાલમાં દરિયાની તાજી માહિતી મળી શકી નથી. થોડી વાર પછી ફરી પૂછો.",
     },
 }
+
+
+def _reach_km() -> int:
+    """Fishing range from config (fishing.max_distance_km), as the zones were searched."""
+    try:
+        from services.config import load_config
+        return round(float(load_config()["fishing"].get("max_distance_km") or 60))
+    except Exception:
+        return 60
 
 
 def _t(key: str, lang: str) -> str:
@@ -290,13 +309,17 @@ class AskService:
             return _t("no_data", lang)
         zones = plan.fishing_zones
         if not zones:
-            return _t("fishing_none", lang).format(place=place)
+            if any("No SST or Chl-a field supplied" in c for c in plan.plan.caveats):
+                return _t("fishing_nodata", lang).format(place=place)
+            return _t("fishing_none", lang).format(place=place, km=_reach_km())
         best = plan.plan.target_zone or zones[0]
         olat, olon = origin
         km = _haversine_km(olat, olon, best.lat, best.lon)
         level = next(name for lim, name in _LEVEL.get(lang, _LEVEL["en"]) if max(z.score for z in zones) >= lim)
         text = _t("fishing", lang).format(level=level, km=round(km), dir=_compass(_bearing(olat, olon, best.lat, best.lon), lang),
                                           place=place, n=len(zones))
+        if next((z.basis for z in zones if getattr(z, "basis", None)), None) == "model":
+            text += _t("fishing_model", lang)
         if plan.plan.status.value in ("DO_NOT_VENTURE", "NOT_RECOMMENDED"):
             text += _t("fishing_unsafe", lang)
         return text
