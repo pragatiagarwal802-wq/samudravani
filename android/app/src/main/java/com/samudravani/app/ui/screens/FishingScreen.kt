@@ -33,6 +33,7 @@ import com.samudravani.app.ui.common.Pill
 import com.samudravani.app.ui.common.ScreenScaffold
 import com.samudravani.app.ui.common.SeaMap
 import com.samudravani.app.ui.common.SectionTitle
+import com.samudravani.app.ui.common.VerdictPill
 import com.samudravani.app.ui.theme.Sv
 
 @Composable
@@ -59,6 +60,7 @@ fun FishingScreen(plan: Load<Plan>, onBack: () -> Unit, onRetry: () -> Unit, onS
             if (p.status == "DO_NOT_VENTURE" || p.status == "NOT_RECOMMENDED") {
                 Warning(s.adviseAgainst)
             }
+            AlertNote(p)
             if (p.zones.isNotEmpty()) {
                 SeaMap(
                     p.port, p.zones, emptyList(),
@@ -103,6 +105,17 @@ private fun ZoneCard(n: Int, z: Zone, target: Boolean, onShow: () -> Unit) {
 private fun ScoreBar(score: Double) {
     Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFFE3EBF3))) {
         Box(Modifier.fillMaxWidth(score.toFloat().coerceIn(0f, 1f)).height(8.dp).clip(RoundedCornerShape(4.dp)).background(Sv.Green))
+    }
+}
+
+/** "Be alert": the trip is fine, but this is where and when it gets rougher. Not a warning. */
+@Composable
+fun AlertNote(p: Plan) {
+    if (p.riskVerdict != "BE_ALERT") return
+    val rules = p.text(LocalLang.current.code)?.triggered.orEmpty()
+    Card {
+        Row { VerdictPill("BE_ALERT") }
+        rules.forEach { Text(it.message, fontSize = 14.sp, color = Sv.Navy) }
     }
 }
 

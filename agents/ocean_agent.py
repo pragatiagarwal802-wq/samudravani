@@ -35,7 +35,7 @@ def make_ocean_agent(data: DataService):
             "field_sources": origin,
             "warnings": status_warnings(results) + ["sentinel: no provider implemented"],
             "trace": ["ocean_agent: " + ", ".join(f"{r.provider}={r.status.value}" for r in results)
-                      + f", grids={ {k: origin[k] for k in sorted(origin)} }"],
+                      + f", grids={ {k: origin[k] for k in sorted(origin) if not k.endswith('_at')} }"],
         }
 
     return ocean_agent

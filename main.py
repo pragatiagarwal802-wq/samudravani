@@ -21,7 +21,7 @@ from datetime import datetime, timedelta, timezone
 from models.schemas import (
     AskRequest, AskResponse, ForecastResponse, TimeWindow, VoyagePlanResponse, VoyageRequest,
 )
-from services.area import reach_points
+from services.area import reach_cells
 from services.ask_service import AskService
 from services.data_service import build_default_service
 from providers._util import prefer_ipv4
@@ -45,7 +45,8 @@ async def lifespan(app: FastAPI):
     app.state.graph = build_workflow(app.state.data, land=app.state.land)
     reach_km = float(load_config()["fishing"].get("max_distance_km") or 60.0)
     app.state.forecast = ForecastService(RiskService(), _localizer,
-                                         area=lambda lat, lon: reach_points(lat, lon, reach_km, app.state.land))
+                                         reach_km=reach_km,
+                                         area=lambda lat, lon: reach_cells(lat, lon, reach_km, app.state.land))
     app.state.ask = AskService(forecast=lambda lat, lon: app.state.forecast.forecast(lat, lon, 5), plan=_plan_for_ask)
     if os.environ.get("PREFETCH", "1") != "0":
         ports = [(p["name"], p["lat"], p["lon"]) for p in load_config().get("ports", [])]

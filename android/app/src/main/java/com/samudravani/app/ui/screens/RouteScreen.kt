@@ -90,6 +90,7 @@ private fun RouteDetails(p: Plan) {
         }
         Row { VerdictPill(p.status) }
     }
+    AlertNote(p)
     if (r == null || !r.found) {
         Card {
             Text(s.noRoute, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Sv.Navy)

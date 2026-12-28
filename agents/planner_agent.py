@@ -92,7 +92,7 @@ def planner_agent(state: VoyageState) -> dict:
             conflicts.append(f"Top-ranked {_label(cands[0])} was not usable; chose {_label(best)} instead.")
 
     r = best.route
-    status = PlanStatus.PROCEED if risk.verdict is VoyageRisk.SAFE else PlanStatus.PROCEED_WITH_CAUTION
+    status = PlanStatus.PROCEED if risk.verdict in (VoyageRisk.SAFE, VoyageRisk.BE_ALERT) else PlanStatus.PROCEED_WITH_CAUTION
     explanation = [f"Target: {_label(best)}."]
     if best.zone:
         explanation.append("Why this zone: " + "; ".join(best.zone.reasons or ["front-derived cell"]) + ".")

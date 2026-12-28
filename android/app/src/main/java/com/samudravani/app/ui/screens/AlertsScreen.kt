@@ -62,7 +62,7 @@ fun AlertsScreen(plan: Load<Plan>, forecast: Load<Forecast>, onBack: (() -> Unit
         SectionTitle(s.outlook)
         LoadContent(forecast, onRetry) { f ->
             f.days.forEach { d ->
-                Card(border = if (d.verdict == "SAFE") Sv.CardBorder else Sv.AlertBorder) {
+                Card(border = if (d.verdict == "SAFE" || d.verdict == "BE_ALERT") Sv.CardBorder else Sv.AlertBorder) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(dayLabel(d.date, s, lang), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Sv.Navy,
                             modifier = Modifier.weight(1f))

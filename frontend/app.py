@@ -26,7 +26,7 @@ PRESETS = {
 }
 STATUS_COLOR = {"PROCEED": "#1a7f37", "PROCEED_WITH_CAUTION": "#9a6700", "NOT_RECOMMENDED": "#bc4c00",
                 "DO_NOT_VENTURE": "#cf222e", "REFUSED": "#57606a"}
-RISK_COLOR = {"SAFE": "#1a7f37", "CAUTION": "#9a6700", "HIGH_RISK": "#bc4c00", "DO_NOT_VENTURE": "#cf222e",
+RISK_COLOR = {"SAFE": "#1a7f37", "BE_ALERT": "#7d7400", "CAUTION": "#9a6700", "HIGH_RISK": "#bc4c00", "DO_NOT_VENTURE": "#cf222e",
               "INSUFFICIENT_DATA": "#57606a"}
 
 st.set_page_config(page_title="SamudraVani", layout="wide")

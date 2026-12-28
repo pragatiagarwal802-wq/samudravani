@@ -113,7 +113,7 @@ val HindiStrings = Strings(
     today = "आज",
     tomorrow = "कल",
     verdicts = mapOf(
-        "SAFE" to "सुरक्षित", "CAUTION" to "सावधानी", "HIGH_RISK" to "उच्च जोखिम",
+        "SAFE" to "सुरक्षित", "BE_ALERT" to "सतर्क रहें", "CAUTION" to "सावधानी", "HIGH_RISK" to "उच्च जोखिम",
         "DO_NOT_VENTURE" to "समुद्र में न जाएं", "INSUFFICIENT_DATA" to "पर्याप्त डेटा नहीं",
     ),
     planStatus = mapOf(
@@ -196,7 +196,7 @@ val GujaratiStrings = Strings(
     today = "આજે",
     tomorrow = "આવતીકાલે",
     verdicts = mapOf(
-        "SAFE" to "સુરક્ષિત", "CAUTION" to "સાવચેતી", "HIGH_RISK" to "ઊંચું જોખમ",
+        "SAFE" to "સુરક્ષિત", "BE_ALERT" to "સતર્ક રહો", "CAUTION" to "સાવચેતી", "HIGH_RISK" to "ઊંચું જોખમ",
         "DO_NOT_VENTURE" to "દરિયામાં ન જશો", "INSUFFICIENT_DATA" to "પૂરતો ડેટા નથી",
     ),
     planStatus = mapOf(
@@ -279,7 +279,7 @@ val EnglishStrings = Strings(
     today = "Today",
     tomorrow = "Tomorrow",
     verdicts = mapOf(
-        "SAFE" to "Safe", "CAUTION" to "Caution", "HIGH_RISK" to "High risk",
+        "SAFE" to "Safe", "BE_ALERT" to "Be alert", "CAUTION" to "Caution", "HIGH_RISK" to "High risk",
         "DO_NOT_VENTURE" to "Do not go out", "INSUFFICIENT_DATA" to "Not enough data",
     ),
     planStatus = mapOf(
