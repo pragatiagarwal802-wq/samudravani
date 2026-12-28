@@ -65,6 +65,10 @@ voyage_rules:
   - {id: wind_caution,   variable: wind_speed, op: ">=", threshold: 10.8, verdict: CAUTION,         message: "Wind {value:.1f} m/s >= {threshold} m/s (Beaufort 6, strong breeze)."}
   - {id: wind_high,      variable: wind_speed, op: ">=", threshold: 17.2, verdict: HIGH_RISK,       message: "Wind {value:.1f} m/s >= {threshold} m/s (Beaufort 8, gale)."}
   - {id: wind_stop,      variable: wind_speed, op: ">=", threshold: 24.5, verdict: DO_NOT_VENTURE,  message: "Wind {value:.1f} m/s >= {threshold} m/s (Beaufort 10, storm)."}
+  # Gusts: the sustained-wind limits above times ~1.3, a usual gust factor over the sea, rounded.
+  - {id: gust_caution,   variable: wind_gust, op: ">=", threshold: 15.0, verdict: CAUTION,          message: "Gusts {value:.1f} m/s >= {threshold} m/s (strong gusts)."}
+  - {id: gust_high,      variable: wind_gust, op: ">=", threshold: 22.0, verdict: HIGH_RISK,        message: "Gusts {value:.1f} m/s >= {threshold} m/s (gale gusts)."}
+  - {id: gust_stop,      variable: wind_gust, op: ">=", threshold: 30.0, verdict: DO_NOT_VENTURE,   message: "Gusts {value:.1f} m/s >= {threshold} m/s (storm gusts)."}
   - {id: vis_caution,    variable: visibility, op: "<=", threshold: 5.0,  verdict: CAUTION,         message: "Visibility {value:.1f} km <= {threshold} km."}
   - {id: vis_high,       variable: visibility, op: "<=", threshold: 2.0,  verdict: HIGH_RISK,       message: "Visibility {value:.1f} km <= {threshold} km (poor)."}
   - {id: vis_stop,       variable: visibility, op: "<=", threshold: 0.5,  verdict: DO_NOT_VENTURE,  message: "Visibility {value:.1f} km <= {threshold} km (fog)."}

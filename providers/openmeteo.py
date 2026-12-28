@@ -14,8 +14,9 @@ OPENMETEO_WEATHER_URL / OPENMETEO_MARINE_URL).
 
 The provider samples the query box on a regular grid (OPENMETEO_GRID_DEG, default
 0.5 deg, close to the wave model's resolution) and returns:
-  observations  hourly box means of each variable (the risk agent takes the worst hour)
-  grids         wave_height and wind_speed as the per-cell maximum over the window,
+  observations  hourly box means of each variable
+  grids         wave_height, wind_speed, wind_gust and current_speed as the per-cell maximum over
+                the window and visibility as the minimum (the risk agent takes the worst cell),
                 wind_from_deg as the per-cell vector mean (same shape as ERA5's grids),
                 sst as the per-cell mean (a coarse fallback when no satellite SST is configured)
 """
@@ -125,6 +126,12 @@ def _nanmax(a, axis):
         return np.nanmax(a, axis=axis)
 
 
+def _nanmin(a, axis):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        return np.nanmin(a, axis=axis)
+
+
 class OpenMeteoProvider(DataProvider):
     name = "openmeteo"
 
@@ -203,6 +210,10 @@ class OpenMeteoProvider(DataProvider):
             grids["wave_height"] = GriddedField(lat, lon, wave, "wave_height", "m").to_payload()
             grids["wind_speed"] = GriddedField(lat, lon, wind, "wind_speed", "m/s").to_payload()
             grids["wind_from_deg"] = GriddedField(lat, lon, from_deg, "wind_from_deg", "deg").to_payload()
+            for name, unit, worst in (("wind_gust", "m/s", _nanmax), ("current_speed", "m/s", _nanmax),
+                                      ("visibility", "km", _nanmin)):
+                if np.isfinite(data[name]).any():
+                    grids[name] = GriddedField(lat, lon, worst(data[name], 1).reshape(shape), name, unit).to_payload()
             if np.isfinite(data["sst"]).any():  # coarse fallback for the ocean agent's front detection
                 grids["sst"] = GriddedField(lat, lon, _nanmean(data["sst"], 1).reshape(shape), "sst", "degC").to_payload()
         except ValueError:

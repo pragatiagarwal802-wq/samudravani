@@ -9,6 +9,9 @@ from models.state import VoyageState
 from services.data_service import DataService
 
 
+HAZARDS = ("wave_height", "wind_speed", "wind_gust", "visibility", "current_speed")
+
+
 def make_weather_agent(data: DataService):
     def weather_agent(state: VoyageState) -> dict:
         query = build_query(state["request"])
@@ -21,6 +24,7 @@ def make_weather_agent(data: DataService):
             "wave_field": fields.get("wave_height"),
             "wind_speed_field": fields.get("wind_speed"),
             "wind_from_field": fields.get("wind_from_deg"),
+            "hazard_fields": {k: fields[k] for k in HAZARDS if k in fields},
             "warnings": status_warnings(results),
             "trace": ["weather_agent: " + ", ".join(f"{r.provider}={r.status.value}" for r in results)
                       + f", grids={sorted(fields)}"],

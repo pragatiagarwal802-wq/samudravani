@@ -51,17 +51,19 @@ TAG_GLOSS: Dict[str, Dict[str, str]] = {
 # Variable names, and exact phrases used in rule messages (config/risk_config.yaml).
 VARS = {
     "hi": {"wave_height": "तरंग ऊँचाई", "wind_speed": "हवा की गति", "visibility": "दृश्यता",
-           "current_speed": "धारा की गति"},
+           "current_speed": "धारा की गति", "wind_gust": "हवा के झोंके"},
     "gu": {"wave_height": "મોજાની ઊંચાઈ", "wind_speed": "પવનની ગતિ", "visibility": "દૃશ્યતા",
-           "current_speed": "પ્રવાહની ગતિ"},
+           "current_speed": "પ્રવાહની ગતિ", "wind_gust": "પવનના ઝાપટાં"},
 }
 GLOSS = {
-    "hi": {"Significant wave height": "सार्थक तरंग ऊँचाई", "Wind": "हवा", "Visibility": "दृश्यता", "Current": "धारा",
+    "hi": {"Gusts": "हवा के झोंके", "strong gusts": "तेज़ झोंके", "gale gusts": "प्रचंड झोंके", "storm gusts": "तूफ़ानी झोंके",
+           "Significant wave height": "सार्थक तरंग ऊँचाई", "Wind": "हवा", "Visibility": "दृश्यता", "Current": "धारा",
            "moderate sea": "मध्यम समुद्र", "rough sea": "उग्र समुद्र",
            "very rough or worse": "बहुत उग्र या उससे बदतर",
            "Beaufort 6, strong breeze": "ब्यूफोर्ट 6, तेज़ हवा", "Beaufort 8, gale": "ब्यूफोर्ट 8, प्रचंड हवा",
            "Beaufort 10, storm": "ब्यूफोर्ट 10, तूफ़ान", "poor": "खराब", "fog": "कोहरा", "strong": "तेज़"},
-    "gu": {"Significant wave height": "નોંધપાત્ર મોજાની ઊંચાઈ", "Wind": "પવન", "Visibility": "દૃશ્યતા",
+    "gu": {"Gusts": "પવનના ઝાપટાં", "strong gusts": "પ્રબળ ઝાપટાં", "gale gusts": "વાવાઝોડા જેવાં ઝાપટાં", "storm gusts": "તોફાની ઝાપટાં",
+           "Significant wave height": "નોંધપાત્ર મોજાની ઊંચાઈ", "Wind": "પવન", "Visibility": "દૃશ્યતા",
            "Current": "પ્રવાહ", "moderate sea": "મધ્યમ દરિયો", "rough sea": "તોફાની દરિયો",
            "very rough or worse": "અત્યંત તોફાની અથવા વધુ ખરાબ",
            "Beaufort 6, strong breeze": "બ્યુફોર્ટ 6, પ્રબળ પવન", "Beaufort 8, gale": "બ્યુફોર્ટ 8, વાવાઝોડા જેવો પવન",
@@ -159,10 +161,10 @@ _RAW: List[Tuple[str, str, str]] = [
     (r"no candidate target is reachable within the constraints\.(?: (?P<t_r>.*))?",
      "बाधाओं के भीतर कोई लक्ष्य पहुँच योग्य नहीं। {t_r}", "મર્યાદાઓમાં કોઈ લક્ષ્ય પહોંચી શકાય તેવું નથી. {t_r}"),
     # --- risk_service sentences ---
-    (r"(?P<g_nm>Significant wave height|Wind|Visibility|Current) (?P<v>" + NUM + r") (?P<u>m/s|km|m) "
+    (r"(?P<g_nm>Significant wave height|Wind|Gusts|Visibility|Current) (?P<v>" + NUM + r") (?P<u>m/s|km|m) "
      r"(?P<op>>=|<=) (?P<t>" + NUM + r") (?P=u) \((?P<g_d>[^)]*)\)\.",
      "{g_nm} {v} {u} {op} {t} {u} ({g_d})।", "{g_nm} {v} {u} {op} {t} {u} ({g_d})."),
-    (r"(?P<g_nm>Significant wave height|Wind|Visibility|Current) (?P<v>" + NUM + r") (?P<u>m/s|km|m) "
+    (r"(?P<g_nm>Significant wave height|Wind|Gusts|Visibility|Current) (?P<v>" + NUM + r") (?P<u>m/s|km|m) "
      r"(?P<op>>=|<=) (?P<t>" + NUM + r") (?P=u)\.",
      "{g_nm} {v} {u} {op} {t} {u}।", "{g_nm} {v} {u} {op} {t} {u}."),
     (r"SAFE: no rule triggered for (?P<v_x>.+)\.", "SAFE: {v_x} के लिए कोई नियम सक्रिय नहीं हुआ।",

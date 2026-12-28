@@ -52,7 +52,7 @@ def test_provider_builds_grids_and_hourly_observations(monkeypatch):
                   bbox=BoundingBox(south=20.0, west=69.5, north=21.5, east=71.0))
     res = OpenMeteoProvider(session=session).fetch(q)
     assert res.status is ProviderStatus.OK, res.message
-    assert set(res.grids) == {"wave_height", "wind_speed", "wind_from_deg", "sst"}
+    assert set(res.grids) == {"wave_height", "wind_speed", "wind_from_deg", "wind_gust", "visibility", "current_speed", "sst"}
     wave = np.array(res.grids["wave_height"].values)
     assert wave.shape == (4, 4) and wave[-1, 0] > wave[0, 0]  # rows follow latitude
     kinds = {o.variable for o in res.observations}

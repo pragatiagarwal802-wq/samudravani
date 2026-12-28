@@ -29,6 +29,7 @@ class VoyageState(TypedDict, total=False):
     wave_field: Optional[GriddedField]
     wind_speed_field: Optional[GriddedField]
     wind_from_field: Optional[GriddedField]
+    hazard_fields: Dict[str, GriddedField]  # risk variable -> worst value per cell over the window
 
     # downstream agents
     fishing: FishingResult
