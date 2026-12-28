@@ -217,7 +217,8 @@ class OpenMeteoProvider(DataProvider):
 
 # --- fine SST for front detection ---------------------------------------------------------------
 
-NATIVE_SST_DEG = 1.0 / 12.0  # Open-Meteo marine SST grid (~9 km); cell centres sit at (n + 0.5) / 12
+NATIVE_SST_DEG = 1.0 / 12.0  # Open-Meteo marine SST grid spacing (~9 km)
+DEFAULT_PHASE = (0.5, 0.5)   # first guess for the cell centres, (n + phase) / 12; the served phase is detected
 _SNAP_TOL_DEG = 0.01         # a returned cell farther than this from the requested centre = land point
 
 
@@ -236,6 +237,9 @@ class OpenMeteoSstProvider(DataProvider):
 
     Land is excluded twice: points Open-Meteo snaps to another (sea) cell are dropped, and so
     are points inside the land polygons (LAND_POLYGONS_GEOJSON, default data/land_west_india.geojson).
+    Open-Meteo has moved this grid by half a cell before (Dec 2026), so the position of the cell
+    centres is read from a one-point request instead of assumed, and read again if most sea
+    points come back from other cells.
     Each cell's value is memoised per UTC day for `memo_hours` (SST changes slowly), so the
     four home ports share requests and hourly refreshes stay far below the free-tier limits
     (600 locations/minute, 10,000/day). A rate-limit reply is waited out once.
@@ -251,6 +255,7 @@ class OpenMeteoSstProvider(DataProvider):
         self._session = session
         self.memo_s = memo_hours * 3600.0
         self._memo: Dict[tuple, tuple] = {}  # (lat, lon, day) -> (fetched_at, value or None)
+        self._phase: Optional[tuple] = None  # (detected_at, (lat phase, lon phase))
         self._sleep = sleep
         self.max_points = max_points
 
@@ -270,10 +275,29 @@ class OpenMeteoSstProvider(DataProvider):
                 self._land = load_geojson_land_mask(path)
         return self._land
 
-    def _axes(self, box, lat0: float, lon0: float):
+    def _grid_phase(self, lat0: float, lon0: float, start: datetime, end: datetime) -> tuple:
+        """Where the served cell centres sit, as fractions of a cell: centre = (n + phase) * step.
+        Every reply carries the centre of the cell it came from, so one point is enough (a land
+        point is answered from a sea cell of the same grid)."""
+        import time
+
+        if self._phase and time.time() - self._phase[0] <= self.memo_s:
+            return self._phase[1]
         step = NATIVE_SST_DEG
-        lat = np.round((np.arange(np.ceil(box.south / step - 0.5), np.floor(box.north / step - 0.5) + 1) + 0.5) * step, 4)
-        lon = np.round((np.arange(np.ceil(box.west / step - 0.5), np.floor(box.east / step - 0.5) + 1) + 0.5) * step, 4)
+        qlat, qlon = ((np.floor(x / step) + p) * step for x, p in zip((lat0, lon0), DEFAULT_PHASE))
+        row = self._request_patiently([float(qlat)], [float(qlon)], start, end)[0]
+        phase = tuple(round(float(row.get(k, q)) / step % 1.0, 2) % 1.0
+                      for k, q in (("latitude", qlat), ("longitude", qlon)))
+        self._phase = (time.time(), phase)
+        return phase
+
+    def _axes(self, box, lat0: float, lon0: float, phase: tuple = DEFAULT_PHASE):
+        step = NATIVE_SST_DEG
+
+        def centres(low, high, p):
+            return np.round((np.arange(np.ceil(low / step - p), np.floor(high / step - p) + 1) + p) * step, 4)
+
+        lat, lon = centres(box.south, box.north, phase[0]), centres(box.west, box.east, phase[1])
         la2, lo2 = np.meshgrid(lat, lon, indexing="ij")
         dy = (la2 - lat0) * 111.2
         dx = (lo2 - lon0) * 111.2 * np.cos(np.deg2rad(lat0))
@@ -299,17 +323,41 @@ class OpenMeteoSstProvider(DataProvider):
         js = r.json()
         return js if isinstance(js, list) else [js]
 
+    def _request_patiently(self, lats: List[float], lons: List[float], start: datetime, end: datetime) -> List[dict]:
+        import time
+
+        try:
+            return self._request(lats, lons, start, end)
+        except _RateLimited:
+            (self._sleep or time.sleep)(61)  # free tier: per-minute location budget
+            return self._request(lats, lons, start, end)
+
     def fetch(self, query: RiskQuery) -> ProviderResult:
         if not OpenMeteoProvider.enabled():
             return ProviderResult(provider=self.name, status=ProviderStatus.NOT_AVAILABLE,
                                   message="Open-Meteo is disabled (OPENMETEO_ENABLED=0).")
+        remembered = self._phase is not None
+        result, moved = self._fetch_grid(query)
+        if moved:
+            self._phase = None  # never keep a grid position that did not match
+            if remembered:      # the grid moved since it was detected: look again, once
+                result, _ = self._fetch_grid(query)
+        return result
+
+    def _fetch_grid(self, query: RiskQuery):
+        """(result, whether most sea points were answered from other cells, i.e. the grid moved)."""
         import time
 
         start, end = to_utc_naive(query.window.start), to_utc_naive(query.window.end)
-        lat, lon, inside = self._axes(query.region(), query.location.lat, query.location.lon)
+        try:
+            phase = self._grid_phase(query.location.lat, query.location.lon, start, end)
+        except Exception as exc:
+            return ProviderResult(provider=self.name, status=ProviderStatus.ERROR,
+                                  message=f"Open-Meteo SST request failed: {exc}"), False
+        lat, lon, inside = self._axes(query.region(), query.location.lat, query.location.lon, phase)
         if lat.size < 2 or lon.size < 2 or not inside.any():
             return ProviderResult(provider=self.name, status=ProviderStatus.NOT_AVAILABLE,
-                                  message="Query box is smaller than the ~9 km SST grid.")
+                                  message="Query box is smaller than the ~9 km SST grid."), False
         land = self._land_mask()
         values = np.full(inside.shape, np.nan)
         todo = []
@@ -323,19 +371,17 @@ class OpenMeteoSstProvider(DataProvider):
             else:
                 todo.append((int(i), int(j)))
         todo = todo[: self.max_points]
+        n_snapped = 0
         try:
             for b in range(0, len(todo), BATCH):
                 chunk = todo[b:b + BATCH]
                 lats, lons = [float(lat[i]) for i, _ in chunk], [float(lon[j]) for _, j in chunk]
-                try:
-                    rows = self._request(lats, lons, start, end)
-                except _RateLimited:
-                    (self._sleep or time.sleep)(61)  # free tier: per-minute location budget
-                    rows = self._request(lats, lons, start, end)
+                rows = self._request_patiently(lats, lons, start, end)
                 for (i, j), qlat, qlon, row in zip(chunk, lats, lons, rows):
                     v = None
                     snapped = abs(row.get("latitude", qlat) - qlat) > _SNAP_TOL_DEG or \
                         abs(row.get("longitude", qlon) - qlon) > _SNAP_TOL_DEG
+                    n_snapped += snapped
                     hourly = row.get("hourly", {})
                     if not snapped:
                         series = [x for t, x in zip(hourly.get("time", []), hourly.get("sea_surface_temperature") or [])
@@ -347,13 +393,15 @@ class OpenMeteoSstProvider(DataProvider):
                     values[i, j] = np.nan if v is None else v
         except Exception as exc:
             return ProviderResult(provider=self.name, status=ProviderStatus.ERROR,
-                                  message=f"Open-Meteo SST request failed: {exc}")
+                                  message=f"Open-Meteo SST request failed: {exc}"), False
+        moved = n_snapped > len(todo) / 2
         n = int(np.isfinite(values).sum())
         if n < 4:
             return ProviderResult(provider=self.name, status=ProviderStatus.NOT_AVAILABLE,
-                                  message="Open-Meteo returned too few sea cells for SST fronts.")
+                                  message="Open-Meteo returned too few sea cells for SST fronts."
+                                          + (" Its grid did not match the requested points." if moved else "")), moved
         mean = float(np.nanmean(values))
         obs = [Observation(variable="sea_surface_temp", value=mean, unit="degC", timestamp=start, source=self.name)]
         grid = GriddedField(lat, lon, values, "sst", "degC").to_payload()
         return ProviderResult(provider=self.name, status=ProviderStatus.OK, observations=obs, grids={"sst": grid},
-                              message=f"model SST on a ~9 km grid, {n} sea cells within {self.radius_km:.0f} km")
+                              message=f"model SST on a ~9 km grid, {n} sea cells within {self.radius_km:.0f} km"), moved
