@@ -25,6 +25,7 @@ class RiskLevel(str, Enum):
 
 class VoyageRisk(str, Enum):
     SAFE = "SAFE"
+    BE_ALERT = "BE_ALERT"  # fine to go, but some rougher water within reach; not a warning
     CAUTION = "CAUTION"
     HIGH_RISK = "HIGH_RISK"
     DO_NOT_VENTURE = "DO_NOT_VENTURE"

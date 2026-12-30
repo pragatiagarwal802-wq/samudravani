@@ -122,6 +122,7 @@ fun Card(
 
 fun verdictColor(v: String?): Color = when (v) {
     "SAFE", "PROCEED" -> Color(0xFF1A7F37)
+    "BE_ALERT" -> Color(0xFF7D7400)
     "CAUTION", "PROCEED_WITH_CAUTION" -> Color(0xFF9A6700)
     "HIGH_RISK", "NOT_RECOMMENDED" -> Color(0xFFBC4C00)
     "DO_NOT_VENTURE" -> Color(0xFFCF222E)

@@ -14,8 +14,10 @@ OPENMETEO_WEATHER_URL / OPENMETEO_MARINE_URL).
 
 The provider samples the query box on a regular grid (OPENMETEO_GRID_DEG, default
 0.5 deg, close to the wave model's resolution) and returns:
-  observations  hourly box means of each variable (the risk agent takes the worst hour)
-  grids         wave_height and wind_speed as the per-cell maximum over the window,
+  observations  hourly box means of each variable
+  grids         wave_height, wind_speed, wind_gust and current_speed as the per-cell maximum over
+                the window and visibility as the minimum, "<name>_at" with the hour it happens, and
+                wave_sustained (services/area.py); the risk agent takes the worst reachable cell,
                 wind_from_deg as the per-cell vector mean (same shape as ERA5's grids),
                 sst as the per-cell mean (a coarse fallback when no satellite SST is configured)
 """
@@ -31,6 +33,7 @@ import numpy as np
 from models.schemas import Observation, ProviderResult, ProviderStatus, RiskQuery
 from providers._util import to_utc_naive
 from providers.base import DataProvider
+from services.area import per_cell
 from services.fields import GriddedField
 
 WEATHER_VARS = ["wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "precipitation", "visibility"]
@@ -203,6 +206,10 @@ class OpenMeteoProvider(DataProvider):
             grids["wave_height"] = GriddedField(lat, lon, wave, "wave_height", "m").to_payload()
             grids["wind_speed"] = GriddedField(lat, lon, wind, "wind_speed", "m/s").to_payload()
             grids["wind_from_deg"] = GriddedField(lat, lon, from_deg, "wind_from_deg", "deg").to_payload()
+            units = {"wind_gust": "m/s", "current_speed": "m/s", "visibility": "km", "wave_sustained": "m"}
+            for name, vals in per_cell(data, times).items():  # incl. "<name>_at": when the worst hour is
+                if name not in grids:
+                    grids[name] = GriddedField(lat, lon, vals.reshape(shape), name, units.get(name, "h")).to_payload()
             if np.isfinite(data["sst"]).any():  # coarse fallback for the ocean agent's front detection
                 grids["sst"] = GriddedField(lat, lon, _nanmean(data["sst"], 1).reshape(shape), "sst", "degC").to_payload()
         except ValueError:

@@ -31,18 +31,18 @@ LANG_NAMES = {"en": "English", "hi": "हिन्दी", "gu": "ગુજર�
 NUM = r"-?\d+(?:\.\d+)?"
 LABEL = rf"(?:zone|destination) \([^)]*\)(?: score {NUM})?"
 
-_TAGS = ("SAFE|CAUTION|HIGH_RISK|DO_NOT_VENTURE|INSUFFICIENT_DATA|PROCEED_WITH_CAUTION|PROCEED|"
+_TAGS = ("SAFE|BE_ALERT|CAUTION|HIGH_RISK|DO_NOT_VENTURE|INSUFFICIENT_DATA|PROCEED_WITH_CAUTION|PROCEED|"
          "NOT_RECOMMENDED|REFUSED|NOT_AVAILABLE|PARTIAL|ERROR")
 _TAG_RE = re.compile(rf"(?<![A-Za-z_])(?:{_TAGS})(?![A-Za-z_])")
 _NUM_RE = re.compile(rf"(?<![A-Za-z_\d]){NUM}(?!\d)")
 _SENT = re.compile(r"(?<=\.)\s+(?=[A-Z])")
 
 TAG_GLOSS: Dict[str, Dict[str, str]] = {
-    "hi": {"SAFE": "सुरक्षित", "CAUTION": "सावधानी", "HIGH_RISK": "उच्च जोखिम",
+    "hi": {"SAFE": "सुरक्षित", "BE_ALERT": "सतर्क रहें", "CAUTION": "सावधानी", "HIGH_RISK": "उच्च जोखिम",
            "DO_NOT_VENTURE": "समुद्र में न जाएं", "INSUFFICIENT_DATA": "अपर्याप्त डेटा",
            "PROCEED": "आगे बढ़ें", "PROCEED_WITH_CAUTION": "सावधानी से आगे बढ़ें",
            "NOT_RECOMMENDED": "अनुशंसित नहीं", "REFUSED": "योजना नहीं बनाई गई"},
-    "gu": {"SAFE": "સુરક્ષિત", "CAUTION": "સાવધાની", "HIGH_RISK": "ઉચ્ચ જોખમ",
+    "gu": {"SAFE": "સુરક્ષિત", "BE_ALERT": "સતર્ક રહો", "CAUTION": "સાવધાની", "HIGH_RISK": "ઉચ્ચ જોખમ",
            "DO_NOT_VENTURE": "દરિયામાં ન જાઓ", "INSUFFICIENT_DATA": "અપૂરતો ડેટા",
            "PROCEED": "આગળ વધો", "PROCEED_WITH_CAUTION": "સાવધાનીથી આગળ વધો",
            "NOT_RECOMMENDED": "ભલામણ નથી", "REFUSED": "યોજના બનાવાઈ નથી"},
@@ -51,17 +51,21 @@ TAG_GLOSS: Dict[str, Dict[str, str]] = {
 # Variable names, and exact phrases used in rule messages (config/risk_config.yaml).
 VARS = {
     "hi": {"wave_height": "तरंग ऊँचाई", "wind_speed": "हवा की गति", "visibility": "दृश्यता",
-           "current_speed": "धारा की गति"},
+           "current_speed": "धारा की गति", "wind_gust": "हवा के झोंके", "wave_sustained": "तरंग ऊँचाई"},
     "gu": {"wave_height": "મોજાની ઊંચાઈ", "wind_speed": "પવનની ગતિ", "visibility": "દૃશ્યતા",
-           "current_speed": "પ્રવાહની ગતિ"},
+           "current_speed": "પ્રવાહની ગતિ", "wind_gust": "પવનના ઝાપટાં", "wave_sustained": "મોજાની ઊંચાઈ"},
 }
 GLOSS = {
-    "hi": {"Significant wave height": "सार्थक तरंग ऊँचाई", "Wind": "हवा", "Visibility": "दृश्यता", "Current": "धारा",
+    "hi": {"north": "उत्तर", "north-east": "उत्तर-पूर्व", "east": "पूर्व", "south-east": "दक्षिण-पूर्व", "south": "दक्षिण", "south-west": "दक्षिण-पश्चिम", "west": "पश्चिम", "north-west": "उत्तर-पश्चिम",
+           "Gusts": "हवा के झोंके", "strong gusts": "तेज़ झोंके", "gale gusts": "प्रचंड झोंके", "storm gusts": "तूफ़ानी झोंके",
+           "Significant wave height": "सार्थक तरंग ऊँचाई", "Wind": "हवा", "Visibility": "दृश्यता", "Current": "धारा",
            "moderate sea": "मध्यम समुद्र", "rough sea": "उग्र समुद्र",
            "very rough or worse": "बहुत उग्र या उससे बदतर",
            "Beaufort 6, strong breeze": "ब्यूफोर्ट 6, तेज़ हवा", "Beaufort 8, gale": "ब्यूफोर्ट 8, प्रचंड हवा",
            "Beaufort 10, storm": "ब्यूफोर्ट 10, तूफ़ान", "poor": "खराब", "fog": "कोहरा", "strong": "तेज़"},
-    "gu": {"Significant wave height": "નોંધપાત્ર મોજાની ઊંચાઈ", "Wind": "પવન", "Visibility": "દૃશ્યતા",
+    "gu": {"north": "ઉત્તર", "north-east": "ઉત્તર-પૂર્વ", "east": "પૂર્વ", "south-east": "દક્ષિણ-પૂર્વ", "south": "દક્ષિણ", "south-west": "દક્ષિણ-પશ્ચિમ", "west": "પશ્ચિમ", "north-west": "ઉત્તર-પશ્ચિમ",
+           "Gusts": "પવનના ઝાપટાં", "strong gusts": "પ્રબળ ઝાપટાં", "gale gusts": "વાવાઝોડા જેવાં ઝાપટાં", "storm gusts": "તોફાની ઝાપટાં",
+           "Significant wave height": "નોંધપાત્ર મોજાની ઊંચાઈ", "Wind": "પવન", "Visibility": "દૃશ્યતા",
            "Current": "પ્રવાહ", "moderate sea": "મધ્યમ દરિયો", "rough sea": "તોફાની દરિયો",
            "very rough or worse": "અત્યંત તોફાની અથવા વધુ ખરાબ",
            "Beaufort 6, strong breeze": "બ્યુફોર્ટ 6, પ્રબળ પવન", "Beaufort 8, gale": "બ્યુફોર્ટ 8, વાવાઝોડા જેવો પવન",
@@ -159,10 +163,21 @@ _RAW: List[Tuple[str, str, str]] = [
     (r"no candidate target is reachable within the constraints\.(?: (?P<t_r>.*))?",
      "बाधाओं के भीतर कोई लक्ष्य पहुँच योग्य नहीं। {t_r}", "મર્યાદાઓમાં કોઈ લક્ષ્ય પહોંચી શકાય તેવું નથી. {t_r}"),
     # --- risk_service sentences ---
-    (r"(?P<g_nm>Significant wave height|Wind|Visibility|Current) (?P<v>" + NUM + r") (?P<u>m/s|km|m) "
+    (rf"Waves up to (?P<v>{NUM}) m possible\.", "लहरें {v} मीटर तक हो सकती हैं।", "મોજાં {v} મીટર સુધી હોઈ શકે છે."),
+    (rf"Wind up to (?P<v>{NUM}) km/h possible\.", "हवा {v} km/h तक हो सकती है।", "પવન {v} km/h સુધી હોઈ શકે છે."),
+    (rf"Waves of (?P<v>{NUM}) m or more for (?P<n>\d+) hours \((?P<g_d>[^)]*)\)\.",
+     "{n} घंटे तक {v} मीटर या उससे ऊँची लहरें ({g_d})।", "{n} કલાક સુધી {v} મીટર કે તેથી ઊંચાં મોજાં ({g_d})."),
+    (rf"Worst about (?P<km>\d+) km (?P<g_s>[a-z-]+) of the port, around (?P<t>\d\d:\d\d)\.",
+     "सबसे ज़्यादा बंदरगाह से लगभग {km} km {g_s} में, करीब {t} बजे।", "સૌથી વધુ બંદરથી આશરે {km} km {g_s} તરફ, લગભગ {t} વાગ્યે."),
+    (rf"Worst about (?P<km>\d+) km (?P<g_s>[a-z-]+) of the port\.",
+     "सबसे ज़्यादा बंदरगाह से लगभग {km} km {g_s} में।", "સૌથી વધુ બંદરથી આશરે {km} km {g_s} તરફ."),
+    (r"Worst near the port, around (?P<t>\d\d:\d\d)\.", "सबसे ज़्यादा बंदरगाह के पास, करीब {t} बजे।",
+     "સૌથી વધુ બંદરની નજીક, લગભગ {t} વાગ્યે."),
+    (r"Worst near the port\.", "सबसे ज़्यादा बंदरगाह के पास।", "સૌથી વધુ બંદરની નજીક."),
+    (r"(?P<g_nm>Significant wave height|Wind|Gusts|Visibility|Current) (?P<v>" + NUM + r") (?P<u>m/s|km|m) "
      r"(?P<op>>=|<=) (?P<t>" + NUM + r") (?P=u) \((?P<g_d>[^)]*)\)\.",
      "{g_nm} {v} {u} {op} {t} {u} ({g_d})।", "{g_nm} {v} {u} {op} {t} {u} ({g_d})."),
-    (r"(?P<g_nm>Significant wave height|Wind|Visibility|Current) (?P<v>" + NUM + r") (?P<u>m/s|km|m) "
+    (r"(?P<g_nm>Significant wave height|Wind|Gusts|Visibility|Current) (?P<v>" + NUM + r") (?P<u>m/s|km|m) "
      r"(?P<op>>=|<=) (?P<t>" + NUM + r") (?P=u)\.",
      "{g_nm} {v} {u} {op} {t} {u}।", "{g_nm} {v} {u} {op} {t} {u}."),
     (r"SAFE: no rule triggered for (?P<v_x>.+)\.", "SAFE: {v_x} के लिए कोई नियम सक्रिय नहीं हुआ।",
@@ -170,7 +185,7 @@ _RAW: List[Tuple[str, str, str]] = [
     (r"INSUFFICIENT_DATA: only (?P<n>\d+) of the required (?P<m>\d+) variables available \(missing: (?P<v_x>.+)\)\.",
      "INSUFFICIENT_DATA: आवश्यक {m} में से केवल {n} चर उपलब्ध हैं (अनुपलब्ध: {v_x})।",
      "INSUFFICIENT_DATA: જરૂરી {m} માંથી ફક્ત {n} ચલ ઉપલબ્ધ છે (અનુપલબ્ધ: {v_x})."),
-    (r"(?P<tag>CAUTION|HIGH_RISK|DO_NOT_VENTURE): (?P<t_r>.+)", "{tag}: {t_r}", "{tag}: {t_r}"),
+    (r"(?P<tag>BE_ALERT|CAUTION|HIGH_RISK|DO_NOT_VENTURE): (?P<t_r>.+)", "{tag}: {t_r}", "{tag}: {t_r}"),
 ]
 _PATTERNS = [(re.compile(rx), {"hi": hi, "gu": gu}) for rx, hi, gu in _RAW]
 

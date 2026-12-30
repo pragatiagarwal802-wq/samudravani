@@ -70,11 +70,11 @@ _COMPASS = {
     "gu": ["ઉત્તર", "ઉત્તર-પૂર્વ", "પૂર્વ", "દક્ષિણ-પૂર્વ", "દક્ષિણ", "દક્ષિણ-પશ્ચિમ", "પશ્ચિમ", "ઉત્તર-પશ્ચિમ"],
 }
 _VERDICT = {
-    "en": {"SAFE": "safe", "CAUTION": "go with caution", "HIGH_RISK": "high risk", "DO_NOT_VENTURE": "do not go out",
+    "en": {"SAFE": "safe", "BE_ALERT": "fine, but stay alert", "CAUTION": "go with caution", "HIGH_RISK": "high risk", "DO_NOT_VENTURE": "do not go out",
            "INSUFFICIENT_DATA": "not enough data"},
-    "hi": {"SAFE": "सुरक्षित", "CAUTION": "सावधानी रखें", "HIGH_RISK": "उच्च जोखिम", "DO_NOT_VENTURE": "समुद्र में न जाएं",
+    "hi": {"SAFE": "सुरक्षित", "BE_ALERT": "ठीक है, पर सतर्क रहें", "CAUTION": "सावधानी रखें", "HIGH_RISK": "उच्च जोखिम", "DO_NOT_VENTURE": "समुद्र में न जाएं",
            "INSUFFICIENT_DATA": "पर्याप्त डेटा नहीं"},
-    "gu": {"SAFE": "સુરક્ષિત", "CAUTION": "સાવચેતી રાખો", "HIGH_RISK": "ઊંચું જોખમ", "DO_NOT_VENTURE": "દરિયામાં ન જશો",
+    "gu": {"SAFE": "સુરક્ષિત", "BE_ALERT": "ઠીક છે, પણ સતર્ક રહો", "CAUTION": "સાવચેતી રાખો", "HIGH_RISK": "ઊંચું જોખમ", "DO_NOT_VENTURE": "દરિયામાં ન જશો",
            "INSUFFICIENT_DATA": "પૂરતો ડેટા નથી"},
 }
 _LEVEL = {
@@ -103,6 +103,16 @@ _T = {
         "en": "For the next 24 hours the sea near {place} is {verdict}: waves up to {wave} m, wind up to {wind} km/h.",
         "hi": "अगले 24 घंटे {place} के पास समुद्र {verdict} है: लहरें {wave} मीटर तक, हवा {wind} km/h तक।",
         "gu": "આગામી 24 કલાક {place} પાસે દરિયો {verdict} છે: મોજાં {wave} મીટર સુધી, પવન {wind} km/h સુધી.",
+    },
+    "weather_alert": {
+        "en": "You can go out from {place} that day, but stay alert. {reasons}",
+        "hi": "उस दिन {place} से समुद्र में जा सकते हैं, पर सतर्क रहें। {reasons}",
+        "gu": "તે દિવસે {place} થી દરિયામાં જઈ શકો છો, પણ સતર્ક રહો. {reasons}",
+    },
+    "safety_alert": {
+        "en": "You can go out from {place} in the next 24 hours, but stay alert. {reasons}",
+        "hi": "अगले 24 घंटे में {place} से समुद्र में जा सकते हैं, पर सतर्क रहें। {reasons}",
+        "gu": "આગામી 24 કલાકમાં {place} થી દરિયામાં જઈ શકો છો, પણ સતર્ક રહો. {reasons}",
     },
     "safety_warn": {
         "en": "Warning for the next 24 hours near {place}: {verdict}. {reasons}",
@@ -279,7 +289,7 @@ class AskService:
                                            wave=_m(best.max_wave_m), wind=_kmh(best.max_wind_ms),
                                            verdict=_verdict(best.verdict, lang))
         rough = [_day_name(date.fromisoformat(d.date), lang) for d in fc.days
-                 if getattr(d.verdict, "value", d.verdict) not in ("SAFE", "INSUFFICIENT_DATA")]
+                 if getattr(d.verdict, "value", d.verdict) not in ("SAFE", "BE_ALERT", "INSUFFICIENT_DATA")]
         if rough:
             text += _t("rough_days", lang).format(days=", ".join(rough))
         return text
@@ -302,6 +312,10 @@ class AskService:
             return _t("safety_ok", lang).format(place=place, verdict=_verdict(verdict, lang),
                                                 wave=_m(day.max_wave_m if day else None),
                                                 wind=_kmh(day.max_wind_ms if day else None))
+        if v == "BE_ALERT" and day_idx == 0:
+            return _t("safety_alert", lang).format(place=place, reasons=" ".join(reasons))
+        if v == "BE_ALERT":
+            return _t("weather_alert", lang).format(place=place, reasons=" ".join(reasons))
         return _t("safety_warn", lang).format(place=place, verdict=_verdict(verdict, lang), reasons=" ".join(reasons))
 
     def _fishing(self, plan: Optional[VoyagePlanResponse], lang: str, place: str, origin) -> str:

@@ -59,7 +59,7 @@ data class Plan(
     val port: Port,
     val destination: LatLon?,
     val status: String,            // PROCEED, PROCEED_WITH_CAUTION, NOT_RECOMMENDED, DO_NOT_VENTURE, REFUSED
-    val riskVerdict: String?,      // SAFE, CAUTION, HIGH_RISK, DO_NOT_VENTURE, INSUFFICIENT_DATA
+    val riskVerdict: String?,      // SAFE, BE_ALERT, CAUTION, HIGH_RISK, DO_NOT_VENTURE, INSUFFICIENT_DATA
     val zones: List<Zone>,
     val target: Zone?,
     val route: RouteInfo?,
@@ -133,5 +133,5 @@ fun levelFor(bestScore: Double?): FishingLevel = when {
 
 /** Worst-to-best order of the voyage verdicts. */
 fun verdictRank(v: String?): Int = when (v) {
-    "SAFE" -> 0; "CAUTION" -> 1; "HIGH_RISK" -> 2; "DO_NOT_VENTURE" -> 3; else -> 4
+    "SAFE" -> 0; "BE_ALERT" -> 1; "CAUTION" -> 2; "HIGH_RISK" -> 3; "DO_NOT_VENTURE" -> 4; else -> 5
 }

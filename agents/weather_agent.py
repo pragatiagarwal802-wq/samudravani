@@ -6,7 +6,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 from agents._common import build_query, grids_to_fields, status_warnings
 from models.state import VoyageState
+from services.area import HAZARDS
 from services.data_service import DataService
+
 
 
 def make_weather_agent(data: DataService):
@@ -21,9 +23,11 @@ def make_weather_agent(data: DataService):
             "wave_field": fields.get("wave_height"),
             "wind_speed_field": fields.get("wind_speed"),
             "wind_from_field": fields.get("wind_from_deg"),
+            "hazard_fields": {k: f for k, f in fields.items()
+                              if k.removesuffix("_at") in HAZARDS or k == "wave_sustained"},
             "warnings": status_warnings(results),
             "trace": ["weather_agent: " + ", ".join(f"{r.provider}={r.status.value}" for r in results)
-                      + f", grids={sorted(fields)}"],
+                      + f", grids={sorted(k for k in fields if not k.endswith('_at'))}"],
         }
 
     return weather_agent

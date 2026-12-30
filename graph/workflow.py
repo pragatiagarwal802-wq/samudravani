@@ -33,7 +33,7 @@ def build_workflow(data: DataService, land: Optional[LandMask] = None, config: O
     g.add_node("weather_agent", make_weather_agent(data))
     g.add_node("fishing_agent", make_fishing_agent(FishingService(cfg)))
     g.add_node("route_agent", make_route_agent(NauticalRouter(cfg, land=land)))
-    g.add_node("risk_agent", make_risk_agent(RiskService(cfg)))
+    g.add_node("risk_agent", make_risk_agent(RiskService(cfg), cfg, land=land))
     g.add_node("planner_agent", planner_agent)
 
     g.add_edge(START, "ocean_agent")

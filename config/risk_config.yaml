@@ -55,16 +55,25 @@ providers:
     status_expected: NOT_AVAILABLE
 
 # Deterministic voyage rules. Verdict = worst triggered rule.
-# Verdicts: CAUTION < HIGH_RISK < DO_NOT_VENTURE (none triggered -> SAFE).
+# Verdicts: BE_ALERT (not a warning) < CAUTION < HIGH_RISK < DO_NOT_VENTURE (none triggered -> SAFE).
 # Thresholds are starting points (roughly Beaufort 6/8/10 and common small-vessel
 # sea-state limits); tune them per vessel class and local regulation.
 voyage_rules:
-  - {id: wave_caution,   variable: wave_height, op: ">=", threshold: 2.5,  verdict: CAUTION,         message: "Significant wave height {value:.1f} m >= {threshold} m (moderate sea)."}
+  # wave_height is the worst spot and hour within reach; wave_sustained is what at least two ~50 km
+  # cells reach for 3 hours (services/area.py). Tuned against ERA5 for Jun-Aug 2026, two ports.
+  - {id: wave_alert,     variable: wave_height, op: ">=", threshold: 2.0,  verdict: BE_ALERT,       message: "Waves up to {value:.1f} m possible."}
+  - {id: wave_caution,   variable: wave_sustained, op: ">=", threshold: 2.7, verdict: CAUTION,      message: "Waves of {value:.1f} m or more for 3 hours (moderate sea)."}
+  - {id: wave_caution_peak, variable: wave_height, op: ">=", threshold: 2.5, verdict: CAUTION, unless: wave_sustained, message: "Significant wave height {value:.1f} m >= {threshold} m (moderate sea)."}
   - {id: wave_high,      variable: wave_height, op: ">=", threshold: 4.0,  verdict: HIGH_RISK,       message: "Significant wave height {value:.1f} m >= {threshold} m (rough sea)."}
   - {id: wave_stop,      variable: wave_height, op: ">=", threshold: 6.0,  verdict: DO_NOT_VENTURE,  message: "Significant wave height {value:.1f} m >= {threshold} m (very rough or worse)."}
+  - {id: wind_alert,     variable: wind_speed, op: ">=", threshold: 9.0,  verdict: BE_ALERT,        message: "Wind up to {kmh:.0f} km/h possible."}
   - {id: wind_caution,   variable: wind_speed, op: ">=", threshold: 10.8, verdict: CAUTION,         message: "Wind {value:.1f} m/s >= {threshold} m/s (Beaufort 6, strong breeze)."}
   - {id: wind_high,      variable: wind_speed, op: ">=", threshold: 17.2, verdict: HIGH_RISK,       message: "Wind {value:.1f} m/s >= {threshold} m/s (Beaufort 8, gale)."}
   - {id: wind_stop,      variable: wind_speed, op: ">=", threshold: 24.5, verdict: DO_NOT_VENTURE,  message: "Wind {value:.1f} m/s >= {threshold} m/s (Beaufort 10, storm)."}
+  # Gusts: the sustained-wind limits above times ~1.3, a usual gust factor over the sea, rounded.
+  - {id: gust_caution,   variable: wind_gust, op: ">=", threshold: 15.0, verdict: CAUTION,          message: "Gusts {value:.1f} m/s >= {threshold} m/s (strong gusts)."}
+  - {id: gust_high,      variable: wind_gust, op: ">=", threshold: 22.0, verdict: HIGH_RISK,        message: "Gusts {value:.1f} m/s >= {threshold} m/s (gale gusts)."}
+  - {id: gust_stop,      variable: wind_gust, op: ">=", threshold: 30.0, verdict: DO_NOT_VENTURE,   message: "Gusts {value:.1f} m/s >= {threshold} m/s (storm gusts)."}
   - {id: vis_caution,    variable: visibility, op: "<=", threshold: 5.0,  verdict: CAUTION,         message: "Visibility {value:.1f} km <= {threshold} km."}
   - {id: vis_high,       variable: visibility, op: "<=", threshold: 2.0,  verdict: HIGH_RISK,       message: "Visibility {value:.1f} km <= {threshold} km (poor)."}
   - {id: vis_stop,       variable: visibility, op: "<=", threshold: 0.5,  verdict: DO_NOT_VENTURE,  message: "Visibility {value:.1f} km <= {threshold} km (fog)."}

@@ -2,7 +2,10 @@
 
 Hourly conditions at one location from Open-Meteo, grouped into local days (IST by
 default), each day classified with the same RiskService voyage rules as the planner
-(worst hour of the day per variable). The best day is the earliest day with the
+(worst hour of the day per variable). With `area` (the sea cells
+the voyage plan uses), the verdict and the day's wave, wind, gust,
+visibility and current figures are the worst over those points (the sea the boat can reach), not
+just the port; the hourly values and rain stay those of the port. The best day is the earliest day with the
 lowest verdict, tie-broken on the lowest peak wave height.
 
 Results are cached in memory per (rounded location, days) for `ttl_seconds`,
@@ -21,11 +24,12 @@ from models.schemas import (
     DayOutlook, ForecastHour, ForecastResponse, Location, LocalizedRule, VoyageRisk,
 )
 from providers.openmeteo import fetch_hourly
+from services.area import HAZARDS, places, worst_in_points
 from services.localization_service import LANGS, LocalizationService
 from services.risk_service import RiskService
 
-_RANK = {VoyageRisk.SAFE: 0, VoyageRisk.CAUTION: 1, VoyageRisk.HIGH_RISK: 2, VoyageRisk.DO_NOT_VENTURE: 3,
-         VoyageRisk.INSUFFICIENT_DATA: 4}
+_RANK = {VoyageRisk.SAFE: 0, VoyageRisk.BE_ALERT: 1, VoyageRisk.CAUTION: 2, VoyageRisk.HIGH_RISK: 3,
+         VoyageRisk.DO_NOT_VENTURE: 4, VoyageRisk.INSUFFICIENT_DATA: 5}
 IST = timezone(timedelta(hours=5, minutes=30))
 
 
@@ -35,9 +39,13 @@ def _f(x) -> Optional[float]:
 
 class ForecastService:
     def __init__(self, risk: RiskService, localizer: Optional[LocalizationService] = None,
-                 fetch: Callable = fetch_hourly, ttl_seconds: float = 1800.0, tz: timezone = IST):
+                 fetch: Callable = fetch_hourly, ttl_seconds: float = 1800.0, tz: timezone = IST,
+                 area: Optional[Callable[[float, float], List[Tuple[float, float]]]] = None,
+                 reach_km: Optional[float] = None):
         self.risk, self.loc, self._fetch = risk, localizer or LocalizationService(), fetch
         self.ttl, self.tz = ttl_seconds, tz
+        self.reach_km = reach_km
+        self._area = area or (lambda lat, lon: [])
         self._cache: Dict[Tuple, Tuple[float, ForecastResponse]] = {}
         self._lock = threading.Lock()
 
@@ -58,7 +66,9 @@ class ForecastService:
         local0 = start.replace(tzinfo=timezone.utc).astimezone(self.tz).replace(hour=0)
         end = (local0 + timedelta(days=days)).astimezone(timezone.utc).replace(tzinfo=None) - timedelta(hours=1)
         begin = local0.astimezone(timezone.utc).replace(tzinfo=None)
-        d = self._fetch([lat], [lon], begin, end)
+        cells = self._area(lat, lon)
+        points = [(lat, lon)] + cells  # the port, for the hourly strip, then the area
+        d = self._fetch([p[0] for p in points], [p[1] for p in points], begin, end)
 
         hours: List[ForecastHour] = []
         for i, t in enumerate(d["time"]):
@@ -70,12 +80,14 @@ class ForecastService:
                 current_speed=_f(v["current_speed"]), sst=_f(v["sst"]),
             ))
 
-        by_day: Dict[str, List[ForecastHour]] = {}
-        for h in hours:
+        by_day: Dict[str, List[int]] = {}
+        for i, h in enumerate(hours):
             day = h.time.replace(tzinfo=timezone.utc).astimezone(self.tz).date().isoformat()
-            by_day.setdefault(day, []).append(h)
+            by_day.setdefault(day, []).append(i)
 
-        outlook = [self._day(day, hs) for day, hs in by_day.items()]
+        outlook = [self._day(day, [hours[i] for i in idx], {k: d[k][1:, idx] if cells else d[k][:, idx] for k in HAZARDS},
+                             [d["time"][i] for i in idx], cells or points, (lat, lon))
+                   for day, idx in by_day.items()]
         ranked = [o for o in outlook if o.verdict is not VoyageRisk.INSUFFICIENT_DATA]
         best = min(ranked, key=lambda o: (_RANK[o.verdict], o.max_wave_m if o.max_wave_m is not None else 99, o.date),
                    default=None)
@@ -85,21 +97,18 @@ class ForecastService:
             best_day=best.date if best else None, source="open-meteo",
         )
 
-    def _day(self, day: str, hs: List[ForecastHour]) -> DayOutlook:
-        def worst(attr, fn=max):
-            vals = [getattr(h, attr) for h in hs if getattr(h, attr) is not None]
-            return fn(vals) if vals else None
-
-        readings = {"wave_height": worst("wave_height"), "wind_speed": worst("wind_speed"),
-                    "visibility": worst("visibility_km", min), "current_speed": worst("current_speed")}
-        a = self.risk.assess(readings)
+    def _day(self, day: str, hs: List[ForecastHour], area: Dict[str, np.ndarray], times: List[datetime],
+             points: List[Tuple[float, float]], port: Tuple[float, float]) -> DayOutlook:
+        worst = worst_in_points(area, times, points)
+        readings = {n: round(w.value, 2) for n, w in worst.items()}
+        a = self.risk.assess(readings, places=places(worst, port, self.reach_km) if len(points) > 1 else None)
         rain = [h.rain_mm for h in hs if h.rain_mm is not None]
         messages = {lang: [LocalizedRule(rule_id=t.rule_id, variable=t.variable, verdict=t.verdict.value,
                                          message=self.loc.translate(t.message, lang)[0] if lang != "en" else t.message)
                            for t in a.triggered] for lang in LANGS}
         return DayOutlook(
             date=day, verdict=a.verdict, triggered=a.triggered, messages=messages,
-            max_wave_m=_f(readings["wave_height"]), max_wind_ms=_f(readings["wind_speed"]),
-            max_gust_ms=_f(worst("wind_gust")), rain_mm=_f(sum(rain)) if rain else None,
-            min_visibility_km=_f(readings["visibility"]), max_current_ms=_f(readings["current_speed"]),
+            max_wave_m=_f(readings.get("wave_height")), max_wind_ms=_f(readings.get("wind_speed")),
+            max_gust_ms=_f(readings.get("wind_gust")), rain_mm=_f(sum(rain)) if rain else None,
+            min_visibility_km=_f(readings.get("visibility")), max_current_ms=_f(readings.get("current_speed")),
         )
